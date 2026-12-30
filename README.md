@@ -84,6 +84,10 @@ Verify backend health at `http://localhost:4000/api/health`.
 ---
 
 ## Documentation
+- [Product Requirements Document (PRD)](docs/PRD.md)
+- [Application Flow & Sequence Diagrams](docs/APP_FLOW.md)
+- [Frontend & Backend Tech Stack](docs/TECH_STACK.md)
+- [Staged Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
 - [Architecture & 3D Pipeline](docs/ARCHITECTURE.md)
 - [REST API Reference](docs/API.md)
 

@@ -14,6 +14,8 @@ import { TopBar } from './components/TopBar';
 import { OptionDock } from './components/OptionDock';
 import { SummaryScreen } from './components/SummaryScreen';
 import { StudioLoader } from './components/StudioLoader';
+import { CustomerDrawer } from './components/CustomerDrawer';
+import { AuthUser, getSharedDesign, refreshSession } from './lib/api';
 
 const SUMMARY_INDEX = STEPS.length - 1;
 
@@ -21,7 +23,43 @@ export function App() {
   const [config, setConfig] = useState<TableConfig>(DEFAULT_CONFIG);
   const [stepIndex, setStepIndex] = useState(0);
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
   const reducedMotion = useReducedMotion();
+
+  // Silently restore customer/admin session from HttpOnly cookie
+  useEffect(() => {
+    refreshSession().then((res) => {
+      if (res?.user) setUser(res.user);
+    });
+  }, []);
+
+  // Hydrate shared design (?design=<slug>) or admin-opened config (?config=<base64>)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get('design');
+    const encoded = params.get('config');
+
+    if (encoded) {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+        setConfig((prev) => ({ ...prev, ...parsed }));
+      } catch {
+        // Ignore malformed config param
+      }
+      return;
+    }
+
+    if (slug) {
+      getSharedDesign(slug)
+        .then(({ design }) => {
+          setConfig((prev) => ({ ...prev, ...design.config }));
+        })
+        .catch(() => {
+          // Keep default config if slug not found
+        });
+    }
+  }, []);
 
   // 1-deep click queue so clicks during a step transition are queued, never lost
   const busyRef = useRef(false);
@@ -29,13 +67,15 @@ export function App() {
   const stepIndexRef = useRef(stepIndex);
   stepIndexRef.current = stepIndex;
 
-  const captureSnapshot = useCallback(() => {
+  const captureSnapshot = useCallback((): string | null => {
     const canvas = document.querySelector<HTMLCanvasElement>('.app-shell canvas');
-    if (!canvas) return;
+    if (!canvas) return null;
     try {
-      setSnapshotUrl(canvas.toDataURL('image/png'));
+      const url = canvas.toDataURL('image/png');
+      setSnapshotUrl(url);
+      return url;
     } catch {
-      // Ignore if canvas is tainted or unavailable
+      return null;
     }
   }, []);
 
@@ -137,6 +177,7 @@ export function App() {
   }, [handleStepOption]);
 
   const isSummaryOpen = stepIndex === SUMMARY_INDEX;
+  const userLabel = user ? user.fullName.split(' ')[0] : null;
 
   return (
     <div className="app-shell">
@@ -151,6 +192,8 @@ export function App() {
         stepIndex={stepIndex}
         config={config}
         reducedMotion={reducedMotion}
+        userLabel={userLabel}
+        onOpenAccount={() => setAccountOpen(true)}
         onSelectStep={requestStep}
         onNextStep={handleNextStep}
       />
@@ -169,7 +212,22 @@ export function App() {
         config={config}
         snapshotUrl={snapshotUrl}
         reducedMotion={reducedMotion}
+        userLabel={userLabel}
+        onOpenAccount={() => setAccountOpen(true)}
         onSelectStep={requestStep}
+      />
+
+      <CustomerDrawer
+        open={accountOpen}
+        user={user}
+        currentConfig={config}
+        onClose={() => setAccountOpen(false)}
+        onAuthChange={setUser}
+        onLoadConfig={(next) => {
+          setConfig(next);
+          if (stepIndex === SUMMARY_INDEX) requestStep(4);
+        }}
+        onCaptureSnapshot={captureSnapshot}
       />
 
       <StudioLoader />

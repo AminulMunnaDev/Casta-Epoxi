@@ -8,6 +8,8 @@ interface TopBarProps {
   config: TableConfig;
   lightMode?: boolean;
   reducedMotion: boolean;
+  userLabel?: string | null;
+  onOpenAccount?: () => void;
   onSelectStep: (index: number) => void;
   onNextStep: () => void;
 }
@@ -17,6 +19,8 @@ export function TopBar({
   config,
   lightMode = false,
   reducedMotion,
+  userLabel,
+  onOpenAccount,
   onSelectStep,
   onNextStep,
 }: TopBarProps) {
@@ -85,6 +89,12 @@ export function TopBar({
       </nav>
 
       <div className="topbar__meta">{dims}</div>
+
+      {onOpenAccount && (
+        <button type="button" className="topbar__account" onClick={onOpenAccount}>
+          {userLabel || 'Sign in'}
+        </button>
+      )}
 
       <button
         type="button"

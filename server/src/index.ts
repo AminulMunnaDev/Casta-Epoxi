@@ -10,6 +10,9 @@ import fastifyStatic from '@fastify/static';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { authRoutes } from './routes/auth.js';
+import { quoteRoutes } from './routes/quotes.js';
+import { designRoutes } from './routes/designs.js';
+import { adminRoutes } from './routes/admin.js';
 
 const PORT = Number(process.env.PORT || 4000);
 const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
@@ -45,6 +48,9 @@ export async function buildApp() {
   });
 
   await app.register(authRoutes);
+  await app.register(quoteRoutes);
+  await app.register(designRoutes);
+  await app.register(adminRoutes);
 
   // Live health check verifying both PostgreSQL and Redis
   app.get('/api/health', async (_req, reply) => {

@@ -69,8 +69,39 @@ Requires `ADMIN` role. Returns `200 { ok: true, admin }` for admins or `403 Forb
 
 ---
 
-## Planned Endpoints (Stages 8–10)
-- `POST /api/quotes` — Submit a quote with `TableConfig` + PNG 3D snapshot (guest or logged-in customer).
-- `GET /api/quotes/mine` — List quotes submitted by the logged-in customer.
-- `POST /api/designs` & `GET /api/designs/:slug` — Save and load shareable 3D table links.
-- `GET /api/admin/quotes` & `PATCH /api/admin/quotes/:id` — Admin dashboard listing, status pipeline updates, pricing, and workshop notes.
+## Quotes (`/api/quotes`)
+
+### `POST /api/quotes`
+Submits a bespoke table quote request (guest or signed-in customer). Rate limit: `10 req / min`. Decodes optional `snapshotDataUrl` (PNG) and stores it under `/uploads/snapshots/`, creates a `Quote` + `CREATED` audit `QuoteEvent`, and enqueues an admin notification in Redis.
+
+### `GET /api/quotes/mine`
+Requires `Authorization: Bearer <accessToken>`. Returns all quotes submitted by the signed-in customer.
+
+---
+
+## Shareable & Saved Designs (`/api/designs`)
+
+### `POST /api/designs`
+Saves a `TableConfig` + optional PNG snapshot and returns `{ shareSlug, design }`.
+
+### `GET /api/designs/:slug`
+Public endpoint returning `{ design }` so `/?design=<slug>` loads the exact table in 3D.
+
+### `GET /api/designs/mine` & `DELETE /api/designs/:id`
+Authenticated customer endpoints to list or delete owned saved designs.
+
+---
+
+## Admin Studio (`/api/admin`) — Requires `ADMIN` Role
+
+### `GET /api/admin/stats`
+Returns `{ totalQuotes, totalUsers, byStatus, pipelineValueCents }`.
+
+### `GET /api/admin/quotes`
+Supports `?status=`, `?wood=`, `?q=`, `?limit=`, `?offset=`.
+
+### `GET /api/admin/quotes/:id`
+Returns full quote detail including `user` and `events` audit trail.
+
+### `PATCH /api/admin/quotes/:id`
+Updates `status`, `quotedPriceCents`, and/or `adminNotes`, records a `QuoteEvent`, and enqueues a customer notification in Redis when transitioning to `QUOTED` or `IN_PRODUCTION`.

@@ -101,6 +101,6 @@ Verify backend health at `http://localhost:4000/api/health`.
 - [x] Stage 5 — Texture preloader, mobile DPR cap (`1.5`), responsive touch UX
 - [x] Stage 6 — Fastify + Prisma + PostgreSQL + Redis backend scaffold & health check
 - [x] Stage 7 — User authentication, Redis refresh rotation & RBAC guards
-- [ ] Stage 8 — Live quote submission, PNG snapshot upload & shareable designs
-- [ ] Stage 9 — Protected Admin Studio Dashboard (`/admin`)
-- [ ] Stage 10 — Customer portal & Redis/BullMQ email notifications
+- [x] Stage 8 — Live quote submission, PNG snapshot upload & shareable designs
+- [x] Stage 9 — Protected Admin Studio Dashboard (`/admin`)
+- [x] Stage 10 — Customer portal & Redis notification queue

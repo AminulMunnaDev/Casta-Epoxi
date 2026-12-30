@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { LEG_SWATCHES, RESIN_SWATCHES, ROOM_OPTIONS, WOOD_OPTIONS } from '../data/options';
+import { createSharedDesign, submitQuote } from '../lib/api';
 import { TableConfig } from '../types/table';
 import { TopBar } from './TopBar';
 
@@ -10,6 +11,8 @@ interface SummaryScreenProps {
   config: TableConfig;
   snapshotUrl: string | null;
   reducedMotion: boolean;
+  userLabel?: string | null;
+  onOpenAccount?: () => void;
   onSelectStep: (index: number) => void;
 }
 
@@ -19,16 +22,29 @@ export function SummaryScreen({
   config,
   snapshotUrl,
   reducedMotion,
+  userLabel,
+  onOpenAccount,
   onSelectStep,
 }: SummaryScreenProps) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const cardsRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [notes, setNotes] = useState('');
-  const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [submittedNumber, setSubmittedNumber] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  // Reset confirmation if the user edits their table and comes back
+  useEffect(() => {
+    setSubmittedNumber(null);
+    setErrorMsg(null);
+  }, [config]);
 
   // 1.4s right-to-left wipe transition (matching reference-ui.html feel)
   useEffect(() => {
@@ -125,9 +141,15 @@ export function SummaryScreen({
       ? `Ø ${config.length} cm · ${config.thick} cm thick · ${config.height} cm high`
       : `${config.length} × ${config.width} cm · ${config.thick} cm thick · ${config.height} cm high`;
 
+  const flashStatus = (msg: string) => {
+    setStatusMsg(msg);
+    window.setTimeout(() => setStatusMsg(null), 4500);
+  };
+
   const buildSummaryText = () => {
     const lines = [
       'CASTA — Bespoke Epoxy Table Quote Request',
+      submittedNumber ? `Reference: ${submittedNumber}` : null,
       name.trim() ? `Name: ${name.trim()}` : null,
       contact.trim() ? `Contact: ${contact.trim()}` : null,
       notes.trim() ? `Notes: ${notes.trim()}` : null,
@@ -149,15 +171,63 @@ export function SummaryScreen({
     return lines.join('\n');
   };
 
-  const handleCopySpec = async () => {
-    const text = buildSummaryText();
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyStatus('Specification copied — ready to paste into email or WhatsApp.');
-    } catch {
-      setCopyStatus('Clipboard unavailable — please allow clipboard access to copy.');
+  const handleSubmitQuote = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setErrorMsg(null);
+
+    if (name.trim().length < 2) {
+      setErrorMsg('Please enter your name.');
+      return;
     }
-    window.setTimeout(() => setCopyStatus(null), 4000);
+    if (contact.trim().length < 4) {
+      setErrorMsg('Please enter your email or phone number.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await submitQuote({
+        customerName: name.trim(),
+        contact: contact.trim(),
+        notes: notes.trim(),
+        config,
+        snapshotDataUrl: snapshotUrl,
+      });
+      setSubmittedNumber(res.quoteNumber);
+      flashStatus(`Quote ${res.quoteNumber} received by Casta Studio.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not send quote. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleShareDesign = async () => {
+    setSharing(true);
+    setErrorMsg(null);
+    try {
+      const { shareSlug } = await createSharedDesign({
+        title: `${config.wood} & ${resinName} Table`,
+        config,
+        snapshotDataUrl: snapshotUrl,
+      });
+      const url = `${window.location.origin}/?design=${shareSlug}`;
+      await navigator.clipboard.writeText(url).catch(() => {});
+      flashStatus(`Share link copied: ${url}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not create share link.');
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const handleCopySpec = async () => {
+    try {
+      await navigator.clipboard.writeText(buildSummaryText());
+      flashStatus('Specification copied to clipboard.');
+    } catch {
+      setErrorMsg('Clipboard access unavailable.');
+    }
   };
 
   return (
@@ -172,8 +242,10 @@ export function SummaryScreen({
         config={config}
         lightMode
         reducedMotion={reducedMotion}
+        userLabel={userLabel}
+        onOpenAccount={onOpenAccount}
         onSelectStep={onSelectStep}
-        onNextStep={handleCopySpec}
+        onNextStep={() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
       />
 
       <div className="summary-layout">
@@ -193,17 +265,27 @@ export function SummaryScreen({
                 {config.wood} &amp; {resinName} Table
               </h1>
             </div>
-            <button
-              type="button"
-              className="summary-back-btn"
-              onClick={() => onSelectStep(4)}
-            >
-              Return to 3D view
-            </button>
+            <div className="summary-visual__actions">
+              <button
+                type="button"
+                className="summary-back-btn"
+                disabled={sharing}
+                onClick={handleShareDesign}
+              >
+                {sharing ? 'Saving…' : 'Share link'}
+              </button>
+              <button
+                type="button"
+                className="summary-back-btn"
+                onClick={() => onSelectStep(4)}
+              >
+                Return to 3D
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Right column: Full Spec Grid + Quote (Coming Soon) */}
+        {/* Right column: Full Spec Grid + Live Quote Form */}
         <div ref={cardsRef} className="summary-details">
           <div className="summary-grid">
             <button type="button" className="summary-card" onClick={() => onSelectStep(0)}>
@@ -261,54 +343,94 @@ export function SummaryScreen({
             </button>
           </div>
 
-          {/* Quote Request Panel (Coming Soon) */}
-          <div className="quote-panel">
+          {/* Live Quote Submission Panel */}
+          <div ref={formRef} className="quote-panel">
             <div className="quote-panel__head">
               <div>
                 <div className="summary-card__label">Request a quote</div>
                 <h2 className="quote-panel__title">Bespoke Studio Estimate</h2>
               </div>
-              <span className="quote-badge">Coming soon</span>
+              {submittedNumber && <span className="quote-badge quote-badge--ok">{submittedNumber}</span>}
             </div>
 
-            <div className="quote-form">
-              <div className="quote-form__row">
-                <input
-                  type="text"
-                  placeholder="Your name"
-                  aria-label="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <input
-                  type="text"
-                  placeholder="Email or phone"
-                  aria-label="Email or phone"
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                />
-              </div>
-              <textarea
-                rows={2}
-                placeholder="Delivery city, timeline, or custom notes"
-                aria-label="Notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-              <div className="quote-actions">
-                <button type="button" className="quote-btn quote-btn--primary" onClick={handleCopySpec}>
-                  Copy specification
-                </button>
-                <button type="button" className="quote-btn quote-btn--disabled" disabled>
-                  Direct quote send · Coming soon
-                </button>
-              </div>
-              {copyStatus && (
-                <p className="quote-status" role="status">
-                  {copyStatus}
+            {submittedNumber ? (
+              <div className="quote-confirmed">
+                <p className="quote-confirmed__lead">
+                  Your design and 3D snapshot have been sent to our studio under reference{' '}
+                  <strong>{submittedNumber}</strong>.
                 </p>
-              )}
-            </div>
+                <p className="quote-confirmed__sub">
+                  Our master craftsmen will review your dimensions and reach out via {contact}.
+                </p>
+                <div className="quote-actions">
+                  <button type="button" className="quote-btn quote-btn--secondary" onClick={handleCopySpec}>
+                    Copy specification
+                  </button>
+                  <button
+                    type="button"
+                    className="quote-btn quote-btn--secondary"
+                    onClick={() => setSubmittedNumber(null)}
+                  >
+                    Submit another
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form className="quote-form" onSubmit={handleSubmitQuote}>
+                <div className="quote-form__row">
+                  <input
+                    type="text"
+                    placeholder="Your name *"
+                    aria-label="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Email or phone *"
+                    aria-label="Email or phone"
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    required
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Delivery city, timeline, or custom notes"
+                  aria-label="Notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+                {errorMsg && (
+                  <p className="quote-error" role="alert">
+                    {errorMsg}
+                  </p>
+                )}
+                <div className="quote-actions">
+                  <button
+                    type="submit"
+                    className="quote-btn quote-btn--primary"
+                    disabled={submitting}
+                  >
+                    {submitting ? 'Sending quote…' : 'Send quote request'}
+                  </button>
+                  <button
+                    type="button"
+                    className="quote-btn quote-btn--secondary"
+                    onClick={handleCopySpec}
+                  >
+                    Copy specification
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {statusMsg && (
+              <p className="quote-status" role="status">
+                {statusMsg}
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -54,13 +54,11 @@ export function AdminApp() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Login form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Dashboard state
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [quotes, setQuotes] = useState<QuoteRecord[]>([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -68,7 +66,6 @@ export function AdminApp() {
   const [woodFilter, setWoodFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Selected quote drawer state
   const [selected, setSelected] = useState<QuoteRecord | null>(null);
   const [editStatus, setEditStatus] = useState<QuoteStatus>('NEW');
   const [editPriceDollars, setEditPriceDollars] = useState('');
@@ -76,7 +73,6 @@ export function AdminApp() {
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
-  // Restore session from HttpOnly refresh cookie on boot
   useEffect(() => {
     refreshSession()
       .then((res) => {
@@ -149,7 +145,7 @@ export function AdminApp() {
       const { quote } = await getAdminQuoteDetail(q.id);
       setSelected(quote);
     } catch {
-      // Keep summary record if detail fails
+      // Keep summary record
     }
   };
 
@@ -166,7 +162,7 @@ export function AdminApp() {
         adminNotes: editNotes.trim() || null,
       });
       setSelected(quote);
-      setSaveFeedback('Saved changes.');
+      setSaveFeedback('Changes saved.');
       loadDashboard();
     } catch (err) {
       setSaveFeedback(err instanceof Error ? err.message : 'Failed to save');
@@ -197,7 +193,7 @@ export function AdminApp() {
         <form className="admin-login-card" onSubmit={handleLogin}>
           <div className="admin-brand">CASTA</div>
           <h1 className="admin-login-title">Studio Admin</h1>
-          <p className="admin-muted">Sign in to manage bespoke table quotes and production.</p>
+          <p className="admin-muted">Sign in to review custom table quotes and manage production.</p>
 
           <label className="admin-field">
             <span>Email</span>
@@ -228,7 +224,7 @@ export function AdminApp() {
             </p>
           )}
 
-          <button type="submit" className="admin-btn admin-btn--primary" disabled={loggingIn}>
+          <button type="submit" className="admin-btn admin-btn--accent" disabled={loggingIn}>
             {loggingIn ? 'Signing in…' : 'Sign in'}
           </button>
 
@@ -241,155 +237,221 @@ export function AdminApp() {
   }
 
   return (
-    <div className="admin-shell">
-      <header className="admin-header">
-        <div className="admin-header__left">
-          <span className="admin-brand">CASTA</span>
-          <span className="admin-header__tag">STUDIO ADMIN</span>
+    <div className="admin-app-grid">
+      {/* 30% Secondary Persistent Sidebar */}
+      <aside className="admin-sidebar">
+        <div className="admin-sidebar__top">
+          <div className="admin-brand">CASTA</div>
+          <p className="admin-sidebar__sub">Workshop Control</p>
         </div>
-        <div className="admin-header__right">
-          <a className="admin-btn admin-btn--ghost" href="/">
-            Open 3D Studio
-          </a>
-          <span className="admin-header__user">{user.email}</span>
-          <button type="button" className="admin-btn admin-btn--ghost" onClick={handleLogout}>
-            Sign out
+
+        <nav className="admin-nav" aria-label="Quote views">
+          <button
+            type="button"
+            className={`admin-nav__item${statusFilter === 'ALL' ? ' is-active' : ''}`}
+            onClick={() => setStatusFilter('ALL')}
+          >
+            <span>All Quotes</span>
+            <b>{stats?.totalQuotes ?? 0}</b>
           </button>
-        </div>
-      </header>
+          <button
+            type="button"
+            className={`admin-nav__item${statusFilter === 'NEW' ? ' is-active' : ''}`}
+            onClick={() => setStatusFilter('NEW')}
+          >
+            <span>New Requests</span>
+            <b>{stats?.byStatus.NEW ?? 0}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav__item${statusFilter === 'QUOTED' ? ' is-active' : ''}`}
+            onClick={() => setStatusFilter('QUOTED')}
+          >
+            <span>Quoted</span>
+            <b>{stats?.byStatus.QUOTED ?? 0}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav__item${statusFilter === 'IN_PRODUCTION' ? ' is-active' : ''}`}
+            onClick={() => setStatusFilter('IN_PRODUCTION')}
+          >
+            <span>In Production</span>
+            <b>{stats?.byStatus.IN_PRODUCTION ?? 0}</b>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav__item${statusFilter === 'COMPLETED' ? ' is-active' : ''}`}
+            onClick={() => setStatusFilter('COMPLETED')}
+          >
+            <span>Completed</span>
+            <b>{stats?.byStatus.COMPLETED ?? 0}</b>
+          </button>
+        </nav>
 
-      <main className="admin-main">
-        {/* KPI Strip */}
-        <section className="admin-kpis">
-          <div className="kpi-card">
-            <span className="kpi-card__label">Total Quotes</span>
-            <strong className="kpi-card__val">{stats?.totalQuotes ?? 0}</strong>
-          </div>
-          <div className="kpi-card">
-            <span className="kpi-card__label">New Requests</span>
-            <strong className="kpi-card__val">{stats?.byStatus.NEW ?? 0}</strong>
-          </div>
-          <div className="kpi-card">
-            <span className="kpi-card__label">In Production</span>
-            <strong className="kpi-card__val">{stats?.byStatus.IN_PRODUCTION ?? 0}</strong>
-          </div>
-          <div className="kpi-card">
-            <span className="kpi-card__label">Pipeline Value</span>
-            <strong className="kpi-card__val">{formatCurrency(stats?.pipelineValueCents ?? 0)}</strong>
-          </div>
-        </section>
-
-        {/* Filter Toolbar */}
-        <section className="admin-toolbar">
-          <div className="status-pills">
-            <button
-              type="button"
-              className={`status-pill${statusFilter === 'ALL' ? ' is-active' : ''}`}
-              onClick={() => setStatusFilter('ALL')}
-            >
-              All
+        <div className="admin-sidebar__foot">
+          <a className="admin-btn admin-btn--outline" href="/">
+            Open 3D Studio ↗
+          </a>
+          <div className="admin-user-box">
+            <div className="admin-user-box__name">{user.fullName}</div>
+            <div className="admin-user-box__email">{user.email}</div>
+            <button type="button" className="admin-signout" onClick={handleLogout}>
+              Sign out
             </button>
-            {STATUSES.map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`status-pill${statusFilter === st ? ' is-active' : ''}`}
-                onClick={() => setStatusFilter(st)}
-              >
-                {STATUS_LABELS[st]}
-              </button>
-            ))}
           </div>
+        </div>
+      </aside>
 
-          <div className="admin-filters">
-            <select
-              aria-label="Filter by wood species"
-              value={woodFilter}
-              onChange={(e) => setWoodFilter(e.target.value)}
-            >
-              <option value="ALL">All woods</option>
-              {WOOD_OPTIONS.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.id}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="search"
-              placeholder="Search quote #, customer, contact…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+      {/* 60% Dominant Main Workspace */}
+      <div className="admin-workspace">
+        <header className="admin-topbar">
+          <div>
+            <h1 className="admin-page-title">Bespoke Quotes</h1>
+            <p className="admin-page-sub">Review customer 3D builds, set pricing, and track craftsmanship.</p>
           </div>
-        </section>
+          <div className="admin-topbar__actions">
+            <button type="button" className="admin-btn admin-btn--ghost" onClick={loadDashboard}>
+              Refresh
+            </button>
+            <a className="admin-btn admin-btn--accent" href="/">
+              New 3D Table
+            </a>
+          </div>
+        </header>
 
-        {/* Quotes Table */}
-        <section className="admin-table-wrap">
-          {loadingList && quotes.length === 0 ? (
-            <div className="admin-empty">Loading quotes…</div>
-          ) : quotes.length === 0 ? (
-            <div className="admin-empty">
-              No quotes match your current filters. Submit a quote from the 3D studio to see it here.
+        <main className="admin-content">
+          {/* Responsive CSS Grid KPI Strip */}
+          <section className="admin-kpis">
+            <div className="kpi-card">
+              <span className="kpi-card__label">Total Quotes</span>
+              <strong className="kpi-card__val">{stats?.totalQuotes ?? 0}</strong>
             </div>
-          ) : (
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Preview</th>
-                  <th>Quote #</th>
-                  <th>Customer</th>
-                  <th>Specification</th>
-                  <th>Status</th>
-                  <th>Price</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {quotes.map((q) => {
-                  const dims =
-                    q.config.shape === 'Round'
-                      ? `Ø ${q.config.length} cm`
-                      : `${q.config.length}×${q.config.width} cm`;
-                  return (
-                    <tr key={q.id} onClick={() => openQuote(q)}>
-                      <td>
-                        <div className="admin-thumb">
-                          {q.snapshotUrl ? (
-                            <img src={q.snapshotUrl} alt={q.quoteNumber} />
-                          ) : (
-                            <span>3D</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="mono">{q.quoteNumber}</td>
-                      <td>
-                        <div className="cell-strong">{q.customerName}</div>
-                        <div className="cell-sub">{q.contact}</div>
-                      </td>
-                      <td>
-                        <div className="cell-strong">
-                          {q.config.wood} · {q.config.river}
-                        </div>
-                        <div className="cell-sub">
-                          {q.config.shape} {dims} · {q.config.legs}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`badge badge--${q.status.toLowerCase()}`}>
-                          {STATUS_LABELS[q.status]}
-                        </span>
-                      </td>
-                      <td className="mono">{formatCurrency(q.quotedPriceCents)}</td>
-                      <td className="cell-sub">{formatDate(q.createdAt)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </section>
-      </main>
+            <div className="kpi-card kpi-card--accent">
+              <span className="kpi-card__label">New Requests</span>
+              <strong className="kpi-card__val">{stats?.byStatus.NEW ?? 0}</strong>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-card__label">In Production</span>
+              <strong className="kpi-card__val">{stats?.byStatus.IN_PRODUCTION ?? 0}</strong>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-card__label">Pipeline Value</span>
+              <strong className="kpi-card__val">{formatCurrency(stats?.pipelineValueCents ?? 0)}</strong>
+            </div>
+          </section>
+
+          {/* Filter & Search Grid */}
+          <section className="admin-toolbar">
+            <div className="status-pills">
+              <button
+                type="button"
+                className={`status-pill${statusFilter === 'ALL' ? ' is-active' : ''}`}
+                onClick={() => setStatusFilter('ALL')}
+              >
+                All
+              </button>
+              {STATUSES.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`status-pill${statusFilter === st ? ' is-active' : ''}`}
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {STATUS_LABELS[st]}
+                </button>
+              ))}
+            </div>
+
+            <div className="admin-filters">
+              <select
+                aria-label="Filter by wood species"
+                value={woodFilter}
+                onChange={(e) => setWoodFilter(e.target.value)}
+              >
+                <option value="ALL">All woods</option>
+                {WOOD_OPTIONS.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.id}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="search"
+                placeholder="Search quote #, name, contact…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </section>
+
+          {/* Quotes Table Card */}
+          <section className="admin-table-wrap">
+            {loadingList && quotes.length === 0 ? (
+              <div className="admin-empty">Loading quotes…</div>
+            ) : quotes.length === 0 ? (
+              <div className="admin-empty">
+                No quotes match your current filters. Submit a quote from the 3D studio to see it here.
+              </div>
+            ) : (
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Preview</th>
+                    <th>Quote #</th>
+                    <th>Customer</th>
+                    <th>Specification</th>
+                    <th>Status</th>
+                    <th>Price</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {quotes.map((q) => {
+                    const dims =
+                      q.config.shape === 'Round'
+                        ? `Ø ${q.config.length} cm`
+                        : `${q.config.length} × ${q.config.width} cm`;
+                    return (
+                      <tr key={q.id} onClick={() => openQuote(q)}>
+                        <td>
+                          <div className="admin-thumb">
+                            {q.snapshotUrl ? (
+                              <img src={q.snapshotUrl} alt={q.quoteNumber} />
+                            ) : (
+                              <span>3D</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="mono">{q.quoteNumber}</td>
+                        <td>
+                          <div className="cell-strong">{q.customerName}</div>
+                          <div className="cell-sub">{q.contact}</div>
+                        </td>
+                        <td>
+                          <div className="cell-strong">
+                            {q.config.wood} · {q.config.river}
+                          </div>
+                          <div className="cell-sub">
+                            {q.config.shape} {dims} · {q.config.legs}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge badge--${q.status.toLowerCase()}`}>
+                            {STATUS_LABELS[q.status]}
+                          </span>
+                        </td>
+                        <td className="mono">{formatCurrency(q.quotedPriceCents)}</td>
+                        <td className="cell-sub">{formatDate(q.createdAt)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </main>
+      </div>
 
       {/* Slide-over Quote Detail Drawer */}
       {selected && (
@@ -397,8 +459,10 @@ export function AdminApp() {
           <aside className="drawer" onClick={(e) => e.stopPropagation()}>
             <div className="drawer__head">
               <div>
-                <span className="kpi-card__label">QUOTE REFERENCE</span>
                 <h2 className="drawer__title">{selected.quoteNumber}</h2>
+                <p className="admin-muted">
+                  Submitted {formatDate(selected.createdAt)} · {selected.customerName}
+                </p>
               </div>
               <button
                 type="button"
@@ -428,49 +492,50 @@ export function AdminApp() {
 
               <div className="drawer__section">
                 <h3>Customer</h3>
-                <p>
-                  <strong>{selected.customerName}</strong> — {selected.contact}
+                <p className="drawer__customer">
+                  <strong>{selected.customerName}</strong> · {selected.contact}
                 </p>
                 {selected.notes && <p className="drawer__notes">{selected.notes}</p>}
               </div>
 
               <div className="drawer__section">
-                <h3>Table Specifications</h3>
-                <dl className="spec-dl">
-                  <div>
-                    <dt>Shape &amp; Size</dt>
-                    <dd>
-                      {selected.config.shape} ·{' '}
+                <h3>Specifications</h3>
+                <div className="drawer-spec-grid">
+                  <div className="drawer-spec-item">
+                    <span>Shape &amp; Size</span>
+                    <strong>{selected.config.shape}</strong>
+                    <small>
                       {selected.config.shape === 'Round'
                         ? `Ø ${selected.config.length}`
                         : `${selected.config.length} × ${selected.config.width}`}{' '}
-                      × {selected.config.thick} cm (H: {selected.config.height} cm)
-                    </dd>
+                      × {selected.config.thick} cm · H {selected.config.height} cm
+                    </small>
                   </div>
-                  <div>
-                    <dt>Wood</dt>
-                    <dd>
-                      {selected.config.wood} · {selected.config.finish} · {selected.config.edge}
-                    </dd>
+                  <div className="drawer-spec-item">
+                    <span>Wood</span>
+                    <strong>{selected.config.wood}</strong>
+                    <small>
+                      {selected.config.finish} · {selected.config.edge}
+                    </small>
                   </div>
-                  <div>
-                    <dt>Epoxy</dt>
-                    <dd>
-                      {selected.config.river} ({selected.config.rw}% width, {selected.config.color},{' '}
-                      {selected.config.clear}% opacity, {selected.config.swirl}% swirl)
-                    </dd>
+                  <div className="drawer-spec-item">
+                    <span>Epoxy</span>
+                    <strong>{selected.config.river}</strong>
+                    <small>
+                      {selected.config.rw}% · {selected.config.color} · {selected.config.swirl}% swirl
+                    </small>
                   </div>
-                  <div>
-                    <dt>Legs</dt>
-                    <dd>
-                      {selected.config.legs} · {selected.config.legColor} · {selected.config.legSize} cm ·{' '}
-                      {selected.config.inset} cm inset
-                    </dd>
+                  <div className="drawer-spec-item">
+                    <span>Legs</span>
+                    <strong>{selected.config.legs}</strong>
+                    <small>
+                      {selected.config.legSize} cm · {selected.config.inset} cm inset
+                    </small>
                   </div>
-                </dl>
+                </div>
               </div>
 
-              <form className="drawer__section drawer__form" onSubmit={handleSaveQuote}>
+              <form className="drawer__section" onSubmit={handleSaveQuote}>
                 <h3>Studio Workflow</h3>
                 <div className="drawer__form-row">
                   <label className="admin-field">
@@ -510,7 +575,7 @@ export function AdminApp() {
                 </label>
 
                 <div className="drawer__save-row">
-                  <button type="submit" className="admin-btn admin-btn--primary" disabled={saving}>
+                  <button type="submit" className="admin-btn admin-btn--accent" disabled={saving}>
                     {saving ? 'Saving…' : 'Save changes'}
                   </button>
                   {saveFeedback && <span className="save-feedback">{saveFeedback}</span>}

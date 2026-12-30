@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum QuoteStatus {
+  NEW
+  REVIEWED
+  QUOTED
+  IN_PRODUCTION
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  fullName     String        @map("full_name")
+  phone        String?
+  role         UserRole      @default(CUSTOMER)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  quotes       Quote[]
+  savedDesigns SavedDesign[]
+  quoteEvents  QuoteEvent[]
+
+  @@map("users")
+}
+
+model Quote {
+  id               String       @id @default(cuid())
+  quoteNumber      String       @unique @map("quote_number")
+  userId           String?      @map("user_id")
+  customerName     String       @map("customer_name")
+  contact          String
+  notes            String?
+  config           Json
+  snapshotUrl      String?      @map("snapshot_url")
+  status           QuoteStatus  @default(NEW)
+  quotedPriceCents Int?         @map("quoted_price_cents")
+  adminNotes       String?      @map("admin_notes")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  user   User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  events QuoteEvent[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("quotes")
+}
+
+model SavedDesign {
+  id          String   @id @default(cuid())
+  userId      String?  @map("user_id")
+  shareSlug   String   @unique @map("share_slug")
+  title       String
+  config      Json
+  snapshotUrl String?  @map("snapshot_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("saved_designs")
+}
+
+model QuoteEvent {
+  id        String   @id @default(cuid())
+  quoteId   String   @map("quote_id")
+  actorId   String?  @map("actor_id")
+  eventType String   @map("event_type")
+  payload   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId])
+  @@map("quote_events")
+}
